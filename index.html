@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ZoomyaTV Takip Uygulaması</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <header class="text-center py-6 bg-white shadow">
+    <h1 class="text-2xl font-bold">ZoomyaTV Takip Uygulaması</h1>
+    <p class="text-slate-600 text-sm mt-1">Yayın & Vardiya Takip Ekranı</p>
+  </header>
+
+  <main class="flex-1 flex flex-col items-center justify-center p-6" id="mainArea">
+    <div id="buttonArea" class="flex flex-col gap-4 w-64 mx-auto">
+      <button onclick="loadPage('yayin_takip.html')" 
+              class="px-6 py-4 rounded-xl bg-violet-600 text-white font-semibold hover:opacity-90 transition">
+        🎥 YAYIN TAKİP
+      </button>
+
+      <button onclick="loadPage('vardiya_takip.html')" 
+              class="px-6 py-4 rounded-xl bg-sky-600 text-white font-semibold hover:opacity-90 transition">
+        🕓 VARDİYA TAKİP
+      </button>
+    </div>
+
+    <iframe id="contentFrame" src="" class="hidden w-full h-[90vh] border rounded-xl shadow mt-4"></iframe>
+  </main>
+
+  <footer class="py-4 text-center text-xs text-slate-500 border-t">
+    © 2025 ZoomyaTV Takip Sistemi • Çağatay Şahin • Her Hakkı Saklıdır
+  </footer>
+
+  <script>
+    function loadPage(url) {
+      const frame = document.getElementById('contentFrame');
+      const buttons = document.getElementById('buttonArea');
+
+      frame.src = url;
+      frame.classList.remove('hidden');
+      buttons.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

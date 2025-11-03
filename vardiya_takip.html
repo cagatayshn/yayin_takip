@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vardiya Takip</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;--card:#fff;--text:#111827;--muted:#6b7280;--border:#e5e7eb;--primary:#111827;
+      --yellow:#fef9c3;--yellow-b:#fde68a;--amber:#ffedd5;--amber-b:#fdba74;--blue:#dbeafe;--blue-b:#93c5fd;--purple:#ede9fe;--purple-b:#c4b5fd;
+      --red:#fee2e2; 
+      --red-b:#fca5a5; 
+      --green:#dcfce7; 
+      --green-b:#86efad; 
+      --blue-card:#dbeafe; 
+      --blue-card-b:#93c5fd; 
+    }
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Noto Sans",sans-serif}
+    *, *::before, *::after {
+        box-sizing: border-box; 
+    }
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    header{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+    h1{margin:0;font-size:28px}
+    .sub{color:var(--muted);font-size:13px}
+    button,.btn{cursor:pointer;border:1px solid var(--border);background:#fff;border-radius:12px;padding:8px 12px}
+    button:hover,.btn:hover{background:#f3f4f6}
+    .tabs,.days{display:flex;gap:8px;flex-wrap:wrap}
+    .tab.active{outline:2px solid #cbd5e1}
+    .tab.sabah{background:var(--yellow)} .tab.oglen{background:var(--amber)} .tab.aksam{background:var(--blue)} .tab.gece{background:var(--purple)}
+    .day.active{background:var(--primary);color:#fff}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    /* Select ve Input[type="text"] için stil eklendi */
+    input[type="text"],input[type="file"],.search, select{border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:#fff}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+    .card .time{font-weight:600;font-size:18px}
+    .muted{color:var(--muted);font-style:italic;font-size:14px}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:#f8fafc;font-size:12px}
+    .footer-note{color:var(--muted);font-size:12px;margin-top:12px}
+
+    /* PROGRAM TÜRÜ RENKLENDİRMESİ */
+    .card.type-haber { background:var(--red); border-color:var(--red-b) }     
+    .card.type-tematik { background:var(--blue-card); border-color:var(--blue-card-b) } 
+    .card.type-spor { background:var(--green); border-color:var(--green-b) }    
+
+    /* Modal */
+    .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal{background:#fff;border-radius:16px;max-width:560px;width:100%;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+    .modal .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--border)}
+    .modal .body{padding:16px;display:grid;gap:10px}
+    .modal .foot{padding:16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border)}
+    .modal label{font-size:13px;font-weight:600}
+    .modal input, .modal select{margin-top:6px;width:100%} 
+    .danger{color:#b91c1c}
+    /* Tüm Programı Temizle butonu stili */
+    #btnClearAll{ color:#b91c1c; border-color:#fca5a5; background:#fee2e2 }
+    #btnClearAll:hover{ background:#fecaca }
+  </style>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script> 
+
+</head>
+<body>
+
+<div style="position:fixed;top:16px;left:16px;z-index:1000">
+  <button
+    onclick="window.top.location.href='index.html'"
+    style="background:#0ea5e9;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.2)">
+    🏠 ANASAYFA
+  </button>
+</div>
+
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>Vardiya Takip</h1>
+        <div class="sub">Sabah • Öğlen • Akşam • Gece slot'larıyla yayın / ekip planlama</div>
+      </div>
+      <div class="row">
+        <button id="btnClearAll">TÜM PROGRAMI TEMİZLE</button>
+        <button id="btnExport">XLSX Dışa Aktar</button>
+      </div>
+    </header>
+
+    <section style="margin-top:16px" class="tabs" id="shiftTabs"></section>
+    <section style="margin-top:8px" class="days" id="dayTabs"></section>
+
+    <div class="row" style="margin-top:12px">
+      <input id="search" class="search" placeholder="Saat filtrele (örn. 21:00)" />
+      <span class="badge" id="slotCount">Toplam 0 slot</span>
+    </div>
+
+    <section id="grid" class="grid"></section>
+
+  </div>
+
+  <div id="modalBack" class="modal-back" style="display:none">
+    <div class="modal">
+      <div class="head">
+        <div>
+          <div style="font-weight:700">Slot Düzenle</div>
+          <div class="sub" id="modalMeta">Gün • Saat</div>
+        </div>
+        <button id="btnClose">Kapat</button>
+      </div>
+      <div class="body">
+        <div>
+          <label>PROGRAM TÜRÜ</label>
+          <select id="fProgramTuru">
+            </select>
+        </div>
+        <div>
+          <label>ÜLKE EDİTÖRÜ</label>
+          <input type="text" id="fUlke" placeholder="İsim Soyisim" />
+        </div>
+        <div>
+          <label>BÖLGE EDİTÖRÜ</label>
+          <input type="text" id="fBolge" placeholder="İsim Soyisim" />
+        </div>
+        <div>
+          <label>VMIX OPR</label>
+          <input type="text" id="fVmix" placeholder="İsim Soyisim" />
+        </div>
+        <div>
+          <label>VMIX (Yedek)</label>
+          <input type="text" id="fVmixY" placeholder="İsim Soyisim" />
+        </div>
+      </div>
+      <div class="foot">
+        <button id="btnClear" class="danger">Slotu Temizle</button>
+        <div class="row">
+          <button id="btnCancel">Vazgeç</button>
+          <button id="btnSave" style="background:var(--primary);color:#fff">Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === Sabitler ===
+    const DAYS = ["Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"];
+    const SHIFTS = [
+      { key:"sabah", label:"Sabah", color:"sabah", times:["06:00","07:00","08:00","09:00","11:00"] },
+      { key:"oglen", label:"Öğlen", color:"oglen", times:["12:00","13:00","14:00","15:00","16:00","17:00"] },
+      { key:"aksam", label:"Akşam", color:"aksam", times:["18:00","19:00","20:00","21:00","22:00","23:00"] },
+      { key:"gece", label:"Gece", color:"gece", times:["00:00","01:00","02:00","03:00","04:00","05:00"] }
+    ];
+    const PROGRAM_TURU_OPTIONS = [
+      { key: "", label: "Seçiniz", hex: "FFFFFF" }, 
+      { key: "haber_bulteni", label: "HABER BÜLTENİ", colorClass: "type-haber", hex: "FEE2E2" }, 
+      { key: "tematik", label: "TEMATİK", colorClass: "type-tematik", hex: "DBEAFE" },   
+      { key: "spor", label: "SPOR", colorClass: "type-spor", hex: "DCFCE7" }       
+    ];
+
+    const ROLES = [
+      { key:"program_turu", label:"PROGRAM TÜRÜ" }, 
+      { key:"ulke_editoru", label:"ÜLKE EDİTÖRÜ" },
+      { key:"bolge_editoru", label:"BÖLGE EDİTÖRÜ" },
+      { key:"vmix_opr", label:"VMIX OPR" },
+      { key:"vmix_yedek", label:"VMIX (Yedek)" }
+    ];
+
+    // === LocalStorage yardımcıları ===
+    const STORAGE_KEY = "vardiya_takip_schedule_v1_html";
+    function createEmptyDay(){
+      const m={};
+      SHIFTS.forEach(s=>s.times.forEach(t=>m[t]={}));
+      return m;
+    }
+    function defaultSchedule(withExample = false){
+      const o={};
+      DAYS.forEach(d=>o[d]=createEmptyDay());
+      if(withExample){
+        o["Pazartesi"]["18:00"]={
+            program_turu:"haber_bulteni",
+            ulke_editoru:"AHMET MEHMETOĞLU",
+            bolge_editoru:"AHMET MEHMETOĞLU",
+            vmix_opr:"AHMET MEHMETOĞLU",
+            vmix_yedek:"AHMET MEHMETOĞLU",
+        };
+        o["Pazartesi"]["19:00"]={
+            program_turu:"tematik",
+            ulke_editoru:"AYŞE FATMAOĞLU",
+            bolge_editoru:"AYŞE FATMAOĞLU",
+            vmix_opr:"AYŞE FATMAOĞLU",
+            vmix_yedek:"AYŞE FATMAOĞLU",
+        };
+        o["Pazartesi"]["20:00"]={
+            program_turu:"spor",
+            ulke_editoru:"MAURO ICARDI",
+            bolge_editoru:"MAURO ICARDI",
+            vmix_opr:"MAURO ICARDI",
+            vmix_yedek:"MAURO ICARDI",
+        };
+      }
+      return o;
+    }
+    function loadSchedule(){
+      try{
+        const raw=localStorage.getItem(STORAGE_KEY);
+        return raw? JSON.parse(raw): defaultSchedule(true); 
+      }catch(e){return defaultSchedule(true);}
+    }
+    function saveSchedule(data){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    // === Durum ===
+    let schedule = loadSchedule();
+    let activeShiftKey = "aksam"; 
+    let activeDay = "Pazartesi";
+    let editing = null; 
+
+    // === Elemanlar ===
+    const shiftTabs = document.getElementById('shiftTabs');
+    const dayTabs = document.getElementById('dayTabs');
+    const grid = document.getElementById('grid');
+    const search = document.getElementById('search');
+    const slotCount = document.getElementById('slotCount');
+
+    const modalBack = document.getElementById('modalBack');
+    const modalMeta = document.getElementById('modalMeta');
+    
+    const fProgramTuru = document.getElementById('fProgramTuru'); 
+
+    const fUlke = document.getElementById('fUlke');
+    const fBolge = document.getElementById('fBolge');
+    const fVmix = document.getElementById('fVmix');
+    const fVmixY = document.getElementById('fVmixY');
+
+    const btnClose = document.getElementById('btnClose');
+    const btnCancel = document.getElementById('btnCancel');
+    const btnSave = document.getElementById('btnSave');
+    const btnClear = document.getElementById('btnClear');
+    const btnClearAll = document.getElementById('btnClearAll'); 
+
+    const btnExport = document.getElementById('btnExport');
+    
+    function populateProgramTuruSelect() {
+        fProgramTuru.innerHTML = '';
+        PROGRAM_TURU_OPTIONS.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt.key;
+            option.textContent = opt.label;
+            fProgramTuru.appendChild(option);
+        });
+    }
+
+    populateProgramTuruSelect();
+
+    // Program türü nesnesini anahtara göre döndürür
+    function getProgramTuruOption(key) {
+        return PROGRAM_TURU_OPTIONS.find(o => o.key === key);
+    }
+    // Program türü etiketini anahtara göre döndürür
+    function getProgramTuruLabel(key) {
+        return getProgramTuruOption(key)?.label || key;
+    }
+    
+    function renderTabs(){
+      shiftTabs.innerHTML = '';
+      SHIFTS.forEach(s=>{
+        const b=document.createElement('button');
+        b.className = `tab ${s.color} ${activeShiftKey===s.key?'active':''}`;
+        b.textContent = s.label;
+        b.onclick=()=>{activeShiftKey=s.key; render();};
+        shiftTabs.appendChild(b);
+      });
+
+      dayTabs.innerHTML='';
+      DAYS.forEach(d=>{
+        const b=document.createElement('button');
+        b.className = `day ${activeDay===d?'active':''}`;
+        b.textContent=d; b.onclick=()=>{activeDay=d; render()};
+        dayTabs.appendChild(b);
+      });
+    }
+
+    function renderGrid(){
+      const shift = SHIFTS.find(s=>s.key===activeShiftKey);
+      const q = (search.value||'').trim();
+      const times = q? shift.times.filter(t=>t.includes(q)) : shift.times;
+
+      slotCount.textContent = `Toplam ${times.length} slot`;
+      grid.innerHTML='';
+
+      times.forEach(time=>{
+        const slot = (schedule?.[activeDay]?.[time]) || {};
+        const hasData = Object.values(slot).some(Boolean);
+        const card = document.createElement('div');
+        
+        const programTuruKey = slot.program_turu;
+        const programTuruOption = getProgramTuruOption(programTuruKey);
+        
+        card.className = 'card';
+        if (programTuruOption && programTuruOption.colorClass) {
+             card.classList.add(programTuruOption.colorClass);
+        }
+        
+        const top = document.createElement('div');
+        top.style.display='flex'; top.style.justifyContent='space-between'; top.style.alignItems='center';
+        const tm = document.createElement('div'); tm.className='time'; tm.textContent=time;
+        const edit = document.createElement('button'); edit.textContent='Düzenle';
+        edit.onclick=()=>openEdit(time);
+        top.appendChild(tm); top.appendChild(edit); card.appendChild(top);
+
+        if(hasData){
+          ROLES.forEach(r=>{
+            const row=document.createElement('div'); row.style.marginTop='6px'; row.style.fontSize='14px';
+            
+            let displayValue = slot[r.key] || '—';
+            
+            if (r.key === "program_turu") {
+                if (slot[r.key]) {
+                    displayValue = `<span style="font-weight:700">${getProgramTuruLabel(slot[r.key])}</span>`;
+                } else {
+                    displayValue = '—';
+                }
+            } else {
+                displayValue = slot[r.key] || '—';
+            }
+            
+            row.innerHTML = `<span style="font-weight:600">${r.label}:</span> ${displayValue}`;
+            card.appendChild(row);
+          });
+        }else{
+          const em=document.createElement('div'); em.className='muted'; em.style.marginTop='8px'; em.textContent="Bu slot boş. Düzenle'ye tıklayın.";
+          card.appendChild(em);
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function render(){
+      renderTabs();
+      renderGrid();
+      saveSchedule(schedule);
+    }
+
+    function openEdit(time){
+      editing = { day: activeDay, time };
+      const curr = schedule?.[activeDay]?.[time] || {};
+      
+      fProgramTuru.value = curr.program_turu||''; 
+
+      fUlke.value = curr.ulke_editoru||'';
+      fBolge.value = curr.bolge_editoru||'';
+      fVmix.value = curr.vmix_opr||'';
+      fVmixY.value = curr.vmix_yedek||'';
+      modalMeta.textContent = `${editing.day} • ${editing.time}`;
+      modalBack.style.display='flex';
+    }
+    function closeEdit(){ modalBack.style.display='none'; editing=null; }
+
+    btnClose.onclick = closeEdit; btnCancel.onclick=closeEdit;
+
+    btnSave.onclick = ()=>{
+      if(!editing) return;
+      schedule[editing.day] = schedule[editing.day] || createEmptyDay();
+      schedule[editing.day][editing.time] = {
+        program_turu: fProgramTuru.value.trim(), 
+        ulke_editoru: fUlke.value.trim(),
+        bolge_editoru: fBolge.value.trim(),
+        vmix_opr: fVmix.value.trim(),
+        vmix_yedek: fVmixY.value.trim(),
+      };
+      saveSchedule(schedule); closeEdit(); render();
+    }
+
+    btnClear.onclick = ()=>{
+      if(!editing) return;
+      schedule[editing.day] = schedule[editing.day] || createEmptyDay();
+      schedule[editing.day][editing.time] = {};
+      saveSchedule(schedule); closeEdit(); render();
+    }
+
+    function clearAllSchedule(){
+        const confirmation = confirm("UYARI: Tüm vardiya programı temizlenecek ve boşaltılacaktır. Bu işlemi geri alamazsınız. Devam etmek istiyor musunuz?");
+        if(confirmation){
+            schedule = defaultSchedule(false);
+            saveSchedule(schedule);
+            render();
+            alert("Tüm vardiya programı başarıyla temizlendi.");
+        }
+    }
+    btnClearAll.onclick = clearAllSchedule;
+
+
+    // === XLSX EXPORT FONKSİYONU (Değişmedi) ===
+
+    async function exportToXLSX() {
+        if (typeof ExcelJS === 'undefined') {
+            alert('Hata: ExcelJS kütüphanesi yüklenmedi. Lütfen internet bağlantınızı kontrol edin.');
+            return;
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        const header = ['Vardiya', 'Saat', ...ROLES.map(r => r.label)];
+        const headerRowStyle = { 
+            fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D3D3D3' } }, // Gri başlık
+            font: { bold: true } 
+        };
+
+        DAYS.forEach(day => {
+            const worksheet = workbook.addWorksheet(day); // Her gün için ayrı sayfa
+            
+            worksheet.addRow(header).eachCell(cell => {
+                cell.fill = headerRowStyle.fill;
+                cell.font = headerRowStyle.font;
+            });
+            
+            const daySlots = schedule[day] || createEmptyDay();
+
+            SHIFTS.forEach(shift => {
+                const shiftLabel = shift.label;
+                
+                shift.times.forEach(time => {
+                    const slot = daySlots[time] || {};
+                    
+                    const rowData = [shiftLabel, time];
+                    let programTuruHex = 'FFFFFF'; 
+                    
+                    ROLES.forEach(role => {
+                        let cellValue = slot[role.key] || '';
+
+                        if (role.key === "program_turu") {
+                            const option = getProgramTuruOption(slot[role.key]);
+                            cellValue = option ? option.label : '';
+                            programTuruHex = option ? option.hex : 'FFFFFF';
+                        }
+                        rowData.push(cellValue);
+                    });
+                    
+                    const newRow = worksheet.addRow(rowData);
+                    
+                    newRow.eachCell(cell => {
+                        cell.fill = { 
+                            type: 'pattern', 
+                            pattern: 'solid', 
+                            fgColor: { argb: programTuruHex } 
+                        };
+                        cell.border = { 
+                            top: { style: 'thin', color: { argb: 'CFCFCF' } },
+                            bottom: { style: 'thin', color: { argb: 'CFCFCF' } },
+                            left: { style: 'thin', color: { argb: 'CFCFCF' } },
+                            right: { style: 'thin', color: { argb: 'CFCFCF' } }
+                        };
+                    });
+                });
+            });
+
+            worksheet.columns.forEach(column => {
+                let max = 10;
+                column.eachCell({ includeEmpty: true }, cell => {
+                    const length = cell.value ? cell.value.toString().length : 10;
+                    if (length > max) { max = length; }
+                });
+                column.width = max < 10 ? 10 : max + 2; 
+            });
+        });
+
+        // Dosyayı kaydetme
+        try {
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'vardiya_programi.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+
+            alert('XLSX dosyası başarıyla dışa aktarıldı (Her gün ayrı bir sekme).');
+        } catch (error) {
+            console.error('XLSX dışa aktarma hatası:', error);
+            alert('XLSX dışa aktarılırken bir hata oluştu. Lütfen konsolu kontrol edin.');
+        }
+    }
+
+    // Export butonunu yeni XLSX fonksiyonuna bağla
+    btnExport.onclick = exportToXLSX;
+
+
+    // CSV İçe Aktarma ile ilgili tüm yardımcı fonksiyonlar kaldırıldı.
+    // Artık kullanılmadığı için convertScheduleToCSV fonksiyonunun kalan kısmı kaldırıldı.
+    
+    // === Arama ===
+    search.addEventListener('input', ()=>renderGrid());
+
+    // İlk render
+    render();
+  </script>
+</body>
+</html>
